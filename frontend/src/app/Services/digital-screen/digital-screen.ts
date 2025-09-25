@@ -5,18 +5,21 @@ import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms'; // 👈 add this
 
 @Component({
   selector: 'app-digital-screen',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule,RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, FormsModule], // 👈 add FormsModule
   templateUrl: './digital-screen.html',
   styleUrls: ['./digital-screen.css']
 })
 export class DigitalScreen implements OnInit {
   screenList: Screen[] = [];
+  filteredList: Screen[] = [];   // 👈 for search results
+  searchTerm: string = "";       // 👈 bound to input
   screenForm!: FormGroup;
-  selectedScreenId: number = 0; // 0 = new screen, otherwise edit
+  selectedScreenId: number = 0;
 
   constructor(
     private router: Router,
@@ -58,9 +61,10 @@ export class DigitalScreen implements OnInit {
 
   // Load all screens
   getAllScreen() {
-    this.http.get<Screen[]>("http://localhost:8080/screens").subscribe({
-      next: (res) => {
-        this.screenList = res;
+    this.http.get("http://localhost:8080/screens").subscribe({
+      next: (res:any) => {
+        this.screenList = res.data;
+        this.filteredList = res.data; // 👈 initialize filtered list
         this.toaster.success("Screens Loaded Successfully");
       },
       error: (err) => {
@@ -70,14 +74,24 @@ export class DigitalScreen implements OnInit {
     });
   }
 
+  // 🔍 Filter logic
+  filterScreens() {
+    const term = this.searchTerm.toLowerCase();
+    this.filteredList = this.screenList.filter(s =>
+      s.ScreenName.toLowerCase().includes(term) ||
+      s.Location.toLowerCase().includes(term) ||
+      s.City.toLowerCase().includes(term) ||
+      s.Status.toLowerCase().includes(term)
+    );
+  }
+
   // Save new screen or update existing
   addOrUpdateScreen() {
     const payload = this.screenForm.value;
 
     if (this.selectedScreenId === 0) {
-      // Create new screen
       this.http.post("http://localhost:8080/screens/", payload).subscribe({
-        next: (res: any) => {
+        next: () => {
           this.toaster.success("New Screen Added Successfully");
           this.getAllScreen();
           this.screenForm.reset();
@@ -88,13 +102,12 @@ export class DigitalScreen implements OnInit {
         }
       });
     } else {
-      // Update existing screen
       this.http.put(`http://localhost:8080/screens/${this.selectedScreenId}`, payload).subscribe({
-        next: (res: any) => {
+        next: () => {
           this.toaster.success("Screen Updated Successfully");
           this.getAllScreen();
           this.screenForm.reset();
-          this.selectedScreenId = 0; // reset to create mode
+          this.selectedScreenId = 0;
         },
         error: (err) => {
           console.error(err);
@@ -123,11 +136,10 @@ export class DigitalScreen implements OnInit {
 
   // Load screen data into form for editing
   editScreen(screenId: number) {
-   this.router.navigateByUrl("screen-Form/"+screenId)
+    this.router.navigateByUrl("/dashboard/screen-Form/" + screenId);
     this.toaster.info("Edit screen data loaded into form");
   }
 
-  // Reset form
   resetForm() {
     this.screenForm.reset();
     this.selectedScreenId = 0;

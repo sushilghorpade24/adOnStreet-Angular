@@ -1,3 +1,4 @@
+
 const express = require("express");
 const app = express();
 const port = 3000;
@@ -5,9 +6,16 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true })); // for HTML forms
 const swaggerUi = require("swagger-ui-express");
 const swaggerJsdoc = require("swagger-jsdoc");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+
+const JWT_SECRET = "mySuperSecretKey";
+const auth = require("./middleware/auth"); 
 
 const db = require("./db");
-
+// app.get("/", (req, res) => {
+//   res.redirect("/api-docs");
+// });
 // Swagger Setup
 const options = {
     definition: {
@@ -27,7 +35,7 @@ app.get("/", (req, res) => res.send("Welcome to Vehicle Marketing API"));
 const cors = require("cors");
 
 app.use(cors({
-    origin: "http://localhost:4200", // Angular dev server
+    origin: ["http://localhost:4200","http://localhost:5173"], // Angular dev server
     methods: ["GET", "POST", "PUT", "DELETE"]
 }));
 
@@ -100,7 +108,7 @@ app.use(cors({
 *       200:
 *         description: List of vehicles
 */
-app.get("/vehicles", (req, res) => {
+app.get("/vehicles",(req, res) => {
     db.query("SELECT * FROM vehicle_marketing", (err, results) => {
         if (err) return res.status(500).send(err);
         res.json(results);
@@ -865,7 +873,7 @@ app.delete("/balloons/:id", (req, res) => {
 app.get("/screens", (req, res) => {
     db.query("SELECT * FROM outdoormarketingscreens", (err, results) => {
         if (err) return res.status(500).send(err);
-        res.json(results);
+        res.send({result:true,status:200,message:'Scrrent data fech Success',data:results});
     });
 });
 
@@ -890,7 +898,7 @@ app.get("/screens/:id", (req, res) => {
     db.query("SELECT * FROM outdoormarketingscreens WHERE ScreenID = ?", [id], (err, results) => {
         if (err) return res.status(500).send(err);
         if (results.length === 0) return res.status(404).send("Screen not found");
-        res.json(results[0]);
+        res.json({result:true,status:200,message:'screen data fetched',data:results[0]});
     });
 });
 
@@ -942,7 +950,7 @@ app.post("/screens", (req, res) => {
 
     db.query(sql, values, (err, result) => {
         if (err) return res.status(500).send(err);
-        res.status(201).send({ message: "Screen created", id: result.insertId });
+        res.status(201).send({retult:true, status:201, message: "Screen created", data:result });
     });
 });
 
@@ -1002,9 +1010,9 @@ app.put("/screens/:id", (req, res) => {
         id,
     ];
 
-    db.query(sql, values, (err) => {
+    db.query(sql, values, (err,result) => {
         if (err) return res.status(500).send(err);
-        res.send({ message: "Screen updated" });
+        res.send({result:true,status:200, message: "Screen updated" ,data:result });
     });
 });
 
@@ -1028,7 +1036,7 @@ app.delete("/screens/:id", (req, res) => {
     const { id } = req.params;
     db.query("DELETE FROM outdoormarketingscreens WHERE ScreenID = ?", [id], (err) => {
         if (err) return res.status(500).send(err);
-        res.send({ message: "Screen deleted" });
+        res.send({result:true,status:201, message: "Screen deleted" });
     });
 });
 
@@ -1325,6 +1333,285 @@ app.get("/dashboard/counts", (req, res) => {
             }
         });
     });
+});
+// ==================Users Crud Schema ====================
+/**
+* @swagger
+* components:
+*   schemas:
+*     Users:
+*       type: object
+*       properties:
+*         userId:
+*           type: integer
+*         userName:
+*           type: string
+*           example: danny
+*         emailId:
+*           type: string
+*           example: danny@gmail.com
+*         password:
+*           type: string
+*           example: danny@123
+*/
+// ===============Now User Api Below==================
+/**
+* @swagger
+* /Users:
+*   get:
+*     summary: Get all users
+*     tags: [Users]
+*     responses:
+*       200:
+*         description: List of Users
+*/
+app.get("/Users", (req, res) => {
+    db.query("SELECT * FROM users", (err, results) => {
+        if (err) return res.status(500).send(err);
+        res.json(results);
+    });
+});
+/**
+* @swagger
+* /Users/{id}:
+*   get:
+*     summary: Get a Users by ID
+*     tags: [Users]
+*     parameters:
+*       - in: path
+*         name: id
+*         required: true
+*         schema:
+*           type: integer
+*     responses:
+*       200:
+*         description: Users record
+*/
+app.get("/Users/:id", (req, res) => {
+    const { id } = req.params;
+    db.query("SELECT * FROM users WHERE userId = ?", [id], (err, results) => {
+        if (err) return res.status(500).send(err);
+        if (results.length === 0) return res.status(404).send("Users not found");
+        res.json(results[0]);
+    });
+});
+/**
+* @swagger
+* /Users/register:
+*   post:
+*     summary: Create a new User
+*     tags: [Users]
+*     requestBody:
+*       required: true
+*       content:
+*         application/json:
+*           schema:
+*             $ref: '#/components/schemas/Users'
+*     responses:
+*       201:
+*         description: User created
+*/
+app.post("/Users/register", async (req, res) => {
+  try {
+    const data = req.body;
+
+    // hash password before saving
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    const sql = `
+        INSERT INTO users
+        (userName, emailId, password)
+        VALUES (?, ?, ?)
+    `;
+    const values = [
+      data.userName,
+      data.emailId,
+      hashedPassword, // save hashed password
+    ];
+
+    db.query(sql, values, (err, result) => {
+      if (err) {
+        if (err.code === "ER_DUP_ENTRY") {
+          return res.status(400).send({ message: "Email already exists" });
+        }
+        return res.status(500).send(err);
+      }
+      res.status(201).send({ message: "User created", id: result.insertId });
+    });
+  } catch (err) {
+    res.status(500).send({ message: err.message });
+  }
+});
+/**
+* @swagger
+* /Users/{id}:
+*   put:
+*     summary: Update a User
+*     tags: [Users]
+*     parameters:
+*       - in: path
+*         name: id
+*         required: true
+*         schema:
+*           type: integer
+*     requestBody:
+*       required: true
+*       content:
+*         application/json:
+*           schema:
+*             type: object
+*             properties:
+*               userName:
+*                 type: string
+*                 example: John Doe
+*               emailId:
+*                 type: string
+*                 example: john@example.com
+*               password:
+*                 type: string
+*                 example: MySecurePass123
+*     responses:
+*       200:
+*         description: User updated
+*/
+app.put("/Users/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const data = req.body;
+
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    const sql = `
+        UPDATE users SET
+        userName=?, emailId=?, password=?
+        WHERE userId=?
+    `;
+
+    const values = [
+      data.userName,
+      data.emailId,
+      hashedPassword,
+      id // ✅ correct
+    ];
+
+    db.query(sql, values, (err, result) => {
+      if (err) return res.status(500).send(err);
+      res.send({ status:201,message: "User updated" });
+    });
+  } catch (err) {
+    res.status(500).send({status:500, message: err.message });
+  }
+});
+
+
+/**
+* @swagger
+* /Users/{id}:
+*   delete:
+*     summary: Delete a User
+*     tags: [Users]
+*     parameters:
+*       - in: path
+*         name: id
+*         required: true
+*         schema:
+*           type: integer
+*     responses:
+*       200:
+*         description: User deleted
+*/
+app.delete("/Users/:id", (req, res) => {
+    const { id } = req.params;
+    db.query("DELETE FROM users WHERE userId = ?", [id], (err) => {
+        if (err) return res.status(500).send(err);
+        res.send({ message: "User deleted" });
+    });
+});
+
+
+// =========Login Api =================
+/**
+* @swagger
+* /Users/login:
+*   post:
+*     summary: Login user
+*     tags: [Users]
+*     requestBody:
+*       required: true
+*       content:
+*         application/json:
+*           schema:
+*             type: object
+*             properties:
+*               emailId:
+*                 type: string
+*                 example: danny@gmail.com
+*               password:
+*                 type: string
+*                 example: danny@123
+*     responses:
+*       200:
+*         description: Login successful
+*       401:
+*         description: Invalid credentials
+*       404:
+*         description: User not found
+*/
+// app.post("/Users/login", (req, res) => {
+//     const { emailId, password } = req.body;
+
+//     if (!emailId || !password) {
+//         return res.status(400).send({ message: "Email and Password are required" });
+//     }
+
+//     const sql = "SELECT * FROM users WHERE emailId = ?";
+//     db.query(sql, [emailId], (err, results) => {
+//         if (err) return res.status(500).send(err);
+
+//         if (results.length === 0) {
+//             return res.status(404).send({ message: "User not found" });
+//         }
+
+//         const user = results[0];
+
+//         // Simple password check (for production use bcrypt)
+//         if (user.password !== password) {
+//             return res.status(401).send({ message: "Invalid credentials" });
+//         }
+
+//         res.status(200).send({
+//             message: "Login successful",
+//             user: {
+//                 userId: user.userId,
+//                 userName: user.userName,
+//                 emailId: user.emailId,
+//             }
+//         });
+//     });
+// });
+
+
+app.post("/Users/login", (req, res) => {
+  const { emailId, password } = req.body;
+
+  db.query("SELECT * FROM users WHERE emailId = ?", [emailId], async (err, results) => {
+    if (err) return res.status(500).send(err);
+    if (results.length === 0) return res.status(400).send({ message: "User not found" });
+
+    const user = results[0];
+    const isMatch = await bcrypt.compare(password, user.password);
+
+    if (!isMatch) return res.status(400).send({ message: "Invalid credentials" });
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role },
+      JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+//  const token = jwt.sign(user, process.env.JWT_SECRET, { expiresIn: "1h" });
+
+    res.send({ satus:200,message: "Login successful",data:results, token });
+  });
 });
 
 // ---------------- Start Server ----------------

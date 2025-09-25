@@ -1,23 +1,24 @@
 import { Component } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { Society } from '../../Model/model';
-import { NgClass } from '@angular/common';
+import { CommonModule, NgClass } from '@angular/common';
 
 @Component({
   selector: 'app-wall-painting',
-  imports: [NgClass,ReactiveFormsModule,RouterLink],
+  imports: [NgClass, ReactiveFormsModule, RouterLink,FormsModule,CommonModule],
   templateUrl: './wall-painting.html',
   styleUrl: './wall-painting.css'
 })
 export class WallPainting {
   societyList: Society[] = [];
   societyForm: FormGroup;   // ✅ declare first
-
+  filteredList: any[] = [];   // 👈 for search results
+  searchTerm: string = "";
   constructor(
-    private route:ActivatedRoute,
+    private route: ActivatedRoute,
     private router: Router,
     private http: HttpClient,
     private toaster: ToastrService,
@@ -55,12 +56,25 @@ export class WallPainting {
 
   // ✅ Get All
   getAll() {
-    this.http.get<Society[]>('http://localhost:8080/societies').subscribe({
-      next: (res) => this.societyList = res,
-      error: () => this.toaster.error('Failed to load societies')
-    });
+    this.http.get<Society[]>('http://localhost:8080/societies').subscribe((res:any)=>{
+      if(res){
+        this.societyList=res;
+        this.filteredList=res;
+      }else{
+        this.toaster.error("Error to fech data");
+      }
+    })
   }
-
+  // 🔍 Filter logic
+  filterSocities() {
+    const term = this.searchTerm.toLowerCase();
+    this.filteredList = this.societyList.filter(s =>
+      s.s_name.toLowerCase().includes(term) ||
+      s.s_city.toLowerCase().includes(term) ||
+      s.s_no_flats.toString().includes(term) ||
+      s.expected_cost.toString().includes(term)
+    );
+  }
   // ✅ Add
   add() {
     if (this.societyForm.invalid) return;
@@ -102,7 +116,7 @@ export class WallPainting {
 
   // ✅ Edit
   edit(s_Id: number) {
-  this.router.navigateByUrl("/wall-Paints-Form/"+s_Id)
+    this.router.navigateByUrl("/dashboard/wall-Paints-Form/" + s_Id)
     this.toaster.info("Edit Wall data loaded into form");
   }
 }

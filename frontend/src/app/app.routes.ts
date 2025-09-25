@@ -49,13 +49,18 @@ export const routes: Routes = [
       { path: 'vehicle-ads', component: VehicleAds },
       { path: 'poll-kiosk', component: PollKiosk },
       { path: 'wall-painting', component: WallPainting },
+      { path: 'screen-Form/:id', component: ScreenForm },
+      { path: 'poll-Kisok-Form/:id', component: PollKisokForm },
+      { path: 'vehicle-Ads-Form/:id', component: VehicleAdsForm },
+      { path: 'wall-Paints-Form/:id', component: WallpaintsFrom },
+      { path: 'hoarding-form/:id', component: HoardingFrom },
     ]
   },
 
   // ✅ Forms (standalone)
-  { path: 'screen-Form/:id', component: ScreenForm },
-  { path: 'poll-Kisok-Form/:id', component: PollKisokForm },
-  { path: 'vehicle-Ads-Form/:id', component: VehicleAdsForm },
-  { path: 'wall-Paints-Form/:id', component: WallpaintsFrom },
-  { path: 'hoarding-form/:id', component: HoardingFrom },
+  // { path: 'screen-Form/:id', component: ScreenForm },
+  // { path: 'poll-Kisok-Form/:id', component: PollKisokForm },
+  // { path: 'vehicle-Ads-Form/:id', component: VehicleAdsForm },
+  // { path: 'wall-Paints-Form/:id', component: WallpaintsFrom },
+  // { path: 'hoarding-form/:id', component: HoardingFrom },
 ];

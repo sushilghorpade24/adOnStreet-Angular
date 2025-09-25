@@ -1,29 +1,28 @@
 import { NgIf } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import {Router } from '@angular/router';
-
-
+import { Router } from '@angular/router';
+import { HttpClient, HttpClientModule } from '@angular/common/http';
 
 @Component({
   selector: 'app-sign-in',
-  imports: [ReactiveFormsModule,NgIf],
+  standalone: true,
+  imports: [ReactiveFormsModule, NgIf, HttpClientModule],
   templateUrl: './sign-in.html',
   styleUrl: './sign-in.css'
 })
 export class SignIn {
   signInForm: FormGroup;
   errorMessage: string = '';
+  loading = false;
 
-  // static user for demo
-  private demoUser = {
-    email: 'admin@gmail.com',
-    password: '123456'
-  };
-
-  constructor(private fb: FormBuilder, private router: Router) {
+  constructor(
+    private fb: FormBuilder,
+    private router: Router,
+    private http: HttpClient
+  ) {
     this.signInForm = this.fb.group({
-      email: ['', [Validators.required, Validators.email]],
+      emailId: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, Validators.minLength(6)]]
     });
   }
@@ -34,13 +33,27 @@ export class SignIn {
       return;
     }
 
-    const { email, password } = this.signInForm.value;
+    this.loading = true;
+    const { emailId, password } = this.signInForm.value;
 
-    if (email === this.demoUser.email && password === this.demoUser.password) {
-      localStorage.setItem('token', 'static-demo-token-123');
-       this.router.navigateByUrl('/dashboard') // redirect after success
-    } else {
-      this.errorMessage = 'Invalid email or password.';
-    }
+    this.http.post<{ token: string }>('http://localhost:8080/Users/login', {
+      emailId,
+      password
+    }).subscribe({
+      next: (res) => {
+        // ✅ store token in localStorage
+        localStorage.setItem('token', res.token);
+        console.log(res.token);
+
+        // ✅ redirect
+        this.router.navigateByUrl('/dashboard');
+      },
+      error: (err) => {
+        this.errorMessage = err.error?.message || 'Login failed. Please try again.';
+      },
+      complete: () => {
+        this.loading = false;
+      }
+    });
   }
 }

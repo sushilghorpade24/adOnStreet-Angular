@@ -1,14 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { Vehicle } from '../../Model/model';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { CommonModule, NgClass, NgFor, NgIf } from '@angular/common';
 
 @Component({
   selector: 'app-vehicle-ads',
-  imports: [NgClass,ReactiveFormsModule,RouterLink],
+  imports: [NgClass,FormsModule,CommonModule,ReactiveFormsModule,RouterLink],
   templateUrl: './vehicle-ads.html',
   styleUrl: './vehicle-ads.css'
 })
@@ -16,6 +16,8 @@ export class VehicleAds {
   vehicleList: Vehicle[] = [];
   vehicleForm!: FormGroup;
   apiUrl = "http://localhost:8080/vehicles";
+   filteredList: any[] = [];   // 👈 for search results
+  searchTerm: string = "";       // 👈 bound to input 
 
   constructor(
     private router: Router,
@@ -23,22 +25,7 @@ export class VehicleAds {
     private toaster: ToastrService,
     private fb: FormBuilder
   ) {
-    this.vehicleForm = this.fb.group({
-      v_id: [0],
-      v_type: ['', Validators.required],
-      v_number: ['', [Validators.required, Validators.pattern(/^[A-Z]{2}\d{2}[A-Z]{2}\d{4}$/)]], // MH12AB1234
-      v_area: ['', Validators.required],
-      v_city: ['', Validators.required],
-      v_start_date: ['', Validators.required],
-      v_end_date: ['', Validators.required],
-      v_duration_days: [0],
-      expected_crowd: [0, [Validators.required, Validators.min(1)]],
-      v_contact_person_name: ['', Validators.required],
-      v_contact_num: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]], // Indian 10-digit mobile
-      v_cost: ['', [Validators.required, Validators.min(1)]],
-      payment_status: ['Pending', Validators.required],
-      remarks: ['']
-    });
+   
   }
 ngOnInit(){
   this.getAllVechile();
@@ -46,6 +33,16 @@ ngOnInit(){
       this.calculateDuration();
     });
 }
+
+filterVechile() {
+    const term = this.searchTerm.toLowerCase();
+    this.filteredList = this.vehicleList.filter(s =>
+      s.v_type.toLowerCase().includes(term) ||
+      s.v_number.toString().includes(term) ||
+      s.v_city.toLowerCase().includes(term) ||
+      s.v_cost.toString().includes(term)
+    );
+  }
 calculateDuration() {
     const start = this.vehicleForm.get('v_start_date')?.value;
     const end = this.vehicleForm.get('v_end_date')?.value;
@@ -110,7 +107,7 @@ calculateDuration() {
   // 🔹 EDIT
   editVehicle(vehicleId: number) {
     // this.vehicleForm.patchValue(vehicle);
-this.router.navigateByUrl("/vehicle-Ads-Form/"+vehicleId)
+this.router.navigateByUrl("/dashboard/vehicle-Ads-Form/"+vehicleId)
     this.toaster.info("Edit Vehicle data loaded into form");
   }
 }

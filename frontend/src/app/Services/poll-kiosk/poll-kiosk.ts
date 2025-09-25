@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { Router, RouterLink } from '@angular/router';
@@ -8,7 +8,7 @@ import { Router, RouterLink } from '@angular/router';
 @Component({
   selector: 'app-poll-kiosk',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule,RouterLink],
+  imports: [CommonModule,FormsModule, ReactiveFormsModule,RouterLink],
   templateUrl: './poll-kiosk.html',
   styleUrls: ['./poll-kiosk.css']
 })
@@ -17,6 +17,8 @@ export class PollKiosk implements OnInit {
   balloonForm!: FormGroup;
   editingId: number | null = null;
   apiUrl = 'http://localhost:8080/balloons';
+   filteredList: any[] = [];   // 👈 for search results
+  searchTerm: string = "";       // 👈 bound to input
 
   constructor(
     private fb: FormBuilder,
@@ -54,42 +56,29 @@ export class PollKiosk implements OnInit {
     });
   }
 
+   // 🔍 Filter logic
+  filterBallons() {
+    const term = this.searchTerm.toLowerCase();
+    this.filteredList = this.balloons.filter(s =>
+      s.b_location_name.toLowerCase().includes(term) ||
+      s.b_city.toLowerCase().includes(term) ||
+      s.b_type.toLowerCase().includes(term) ||
+      s.b_cost.toLowerCase().includes(term)
+    );
+  }
   // ✅ Get all balloons
   loadBalloons() {
     this.http.get<any[]>(this.apiUrl).subscribe({
-      next: (data) => (this.balloons = data),
+      next: (data) => (this.balloons = data,this.filteredList=data),
       error: () => this.toastr.error('Failed to load balloons ❌')
     });
   }
 
-  // ✅ Create or Update
-  save() {
-    if (this.balloonForm.invalid) return;
-
-    if (this.editingId) {
-      this.http.put(`${this.apiUrl}/${this.editingId}`, this.balloonForm.value).subscribe({
-        next: () => {
-          this.loadBalloons();
-          this.toastr.success('Balloon updated successfully ✅');
-          this.cancel();
-        },
-        error: () => this.toastr.error('Update failed ❌')
-      });
-    } else {
-      this.http.post(this.apiUrl, this.balloonForm.value).subscribe({
-        next: () => {
-          this.loadBalloons();
-          this.toastr.success('Balloon added successfully 🎉');
-          this.cancel();
-        },
-        error: () => this.toastr.error('Creation failed ❌')
-      });
-    }
-  }
+  
 
   // ✅ Edit mode
   edit(balloonId: number) {
-     this.router.navigateByUrl("poll-Kisok-Form/"+balloonId)
+     this.router.navigateByUrl("/dashboard/poll-Kisok-Form/"+balloonId)
     this.toastr.info('Editing balloon record ✏️');
   }
 
@@ -106,9 +95,5 @@ export class PollKiosk implements OnInit {
     }
   }
 
-  // ✅ Cancel & reset
-  cancel() {
-    this.editingId = null;
-    this.balloonForm.reset();
-  }
+  
 }
